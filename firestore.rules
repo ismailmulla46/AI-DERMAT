@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+
+    // User Profile Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.userId == userId &&
+               data.email is string && data.email.size() <= 256 &&
+               data.fullName is string && data.fullName.size() <= 100 &&
+               data.createdAt == request.time;
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      // Allow name updates, but protect ID and original creation timestamp
+      allow update: if isOwner(userId) && 
+                      incoming().userId == userId &&
+                      incoming().email == existing().email &&
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'userId', 'createdAt']);
+    }
+
+    // Scan Rules
+    match /scans/{scanId} {
+      function isValidScan(data) {
+        let isKnownUrgency = data.urgency in ['Low', 'Medium', 'High', 'low', 'medium', 'high', 'LOW', 'MEDIUM', 'HIGH'];
+        return data.userId == request.auth.uid &&
+               data.imageUrl is string && data.imageUrl.size() <= 1024 &&
+               data.condition is string && data.condition.size() <= 255 &&
+               isKnownUrgency &&
+               data.confidence is string && data.confidence.size() <= 32 &&
+               data.createdAt == request.time;
+      }
+
+      // Allow list and individual get for the owner
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidScan(incoming());
+      allow update, delete: if false; 
+    }
+  }
+}

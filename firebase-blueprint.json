@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and profile data.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The unique ID of the user." },
+        "fullName": { "type": "string", "description": "The full name of the user." },
+        "email": { "type": "string", "format": "email", "description": "The email address of the user." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the profile was created." }
+      },
+      "required": ["userId", "email", "createdAt"]
+    },
+    "Scan": {
+      "title": "Skin Scan",
+      "description": "Result of an AI skin scan analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The ID of the user who performed the scan." },
+        "imageUrl": { "type": "string", "format": "uri", "description": "URL of the uploaded skin photo." },
+        "condition": { "type": "string", "description": "The AI identified condition." },
+        "urgency": { "type": "string", "enum": ["Low", "Medium", "High"], "description": "Urgency level of the scan." },
+        "confidence": { "type": "string", "description": "AI confidence level as a percentage string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the scan was performed." }
+      },
+      "required": ["userId", "imageUrl", "condition", "urgency", "confidence", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile document."
+    },
+    "/scans/{scanId}": {
+      "schema": "Scan",
+      "description": "A skin scan record."
+    }
+  }
+}
